@@ -72,7 +72,7 @@ export function useChallengeStorage() {
         setSelectedSessionId(nextStorage.currentSessionId);
         setCanUndoRestore(Boolean(window.localStorage.getItem(BEFORE_RESTORE_KEY)));
         setStatus("ready");
-        setError(remote.enabled ? null : "DB 환경변수가 없어 데이터베이스에 저장되지 않습니다.");
+        setError(remote.enabled ? null : "Firebase 환경변수가 없어 데이터베이스에 저장되지 않습니다.");
         loadedRef.current = true;
       } catch {
         if (cancelled) return;
@@ -82,7 +82,7 @@ export function useChallengeStorage() {
         setSelectedSessionId(nextStorage.currentSessionId);
         setCanUndoRestore(false);
         setStatus("error");
-        setError("DB 연결 실패. Supabase 환경변수와 테이블 설정을 확인해주세요.");
+        setError("DB 연결 실패. Firebase 환경변수와 Firestore 설정을 확인해주세요.");
         loadedRef.current = true;
       }
     }
@@ -113,7 +113,7 @@ export function useChallengeStorage() {
         setLastSavedAt(now);
         setStatus("saved");
         setRemoteEnabled(savedRemotely);
-        setError(savedRemotely ? null : "DB 환경변수가 없어 데이터베이스에 저장되지 않습니다.");
+        setError(savedRemotely ? null : "Firebase 환경변수가 없어 데이터베이스에 저장되지 않습니다.");
       } catch {
         if (cancelled) return;
         try {
@@ -122,7 +122,7 @@ export function useChallengeStorage() {
           // The visible error message below covers local save failure too.
         }
         setStatus("error");
-        setError(remoteEnabled ? "DB 저장 실패. Supabase 연결을 확인해주세요." : "DB 저장이 비활성화되어 있습니다.");
+        setError(remoteEnabled ? "DB 저장 실패. Firebase 연결을 확인해주세요." : "DB 저장이 비활성화되어 있습니다.");
       }
     }
 

@@ -9,8 +9,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.110.7",
     "@tailwindcss/postcss": "^4.3.3",
+    "firebase-admin": "^14.2.0",
     "lucide-react": "^0.468.0",
     "next": "^16.2.10",
     "react": "^19.2.7",

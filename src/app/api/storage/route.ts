@@ -1,61 +1,101 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { cert, getApps, initializeApp } from "firebase-admin/app";
+import { getFirestore } from "firebase-admin/firestore";
 import type { ChallengeStorage } from "@/types/challenge";
 import { isValidChallengeStorage } from "@/lib/challenge-storage";
 
 export const dynamic = "force-dynamic";
 
 const STATE_ID = "default";
-const TABLE_NAME = "habit_challenge_state";
+const COLLECTION_NAME = "habitChallengeState";
 
-function getSupabaseServerClient() {
-  const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+function getServiceAccountFromJson() {
+  const rawJson = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
 
-  if (!url || !key) {
+  if (!rawJson) {
     return null;
   }
 
-  return createClient(url, key, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-    },
-  });
+  try {
+    const parsed = JSON.parse(rawJson) as {
+      project_id?: string;
+      projectId?: string;
+      client_email?: string;
+      clientEmail?: string;
+      private_key?: string;
+      privateKey?: string;
+    };
+
+    const projectId = parsed.project_id ?? parsed.projectId;
+    const clientEmail = parsed.client_email ?? parsed.clientEmail;
+    const privateKey = (parsed.private_key ?? parsed.privateKey)?.replace(/\\n/g, "\n");
+
+    if (!projectId || !clientEmail || !privateKey) {
+      return null;
+    }
+
+    return { projectId, clientEmail, privateKey };
+  } catch {
+    return null;
+  }
+}
+
+function getFirebaseDb() {
+  const serviceAccount = getServiceAccountFromJson() ?? {
+    projectId: process.env.FIREBASE_PROJECT_ID,
+    clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+    privateKey: process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, "\n"),
+  };
+
+  if (!serviceAccount.projectId || !serviceAccount.clientEmail || !serviceAccount.privateKey) {
+    return null;
+  }
+
+  if (!getApps().length) {
+    initializeApp({
+      credential: cert({
+        projectId: serviceAccount.projectId,
+        clientEmail: serviceAccount.clientEmail,
+        privateKey: serviceAccount.privateKey,
+      }),
+    });
+  }
+
+  return getFirestore();
 }
 
 export async function GET() {
-  const supabase = getSupabaseServerClient();
+  const db = getFirebaseDb();
 
-  if (!supabase) {
+  if (!db) {
     return NextResponse.json({ enabled: false, data: null }, { status: 200 });
   }
 
-  const { data, error } = await supabase
-    .from(TABLE_NAME)
-    .select("data")
-    .eq("id", STATE_ID)
-    .maybeSingle();
+  let snapshot;
 
-  if (error) {
+  try {
+    snapshot = await db.collection(COLLECTION_NAME).doc(STATE_ID).get();
+  } catch {
     return NextResponse.json({ enabled: true, error: "remote-read-failed" }, { status: 500 });
   }
 
-  if (!data?.data) {
+  const data = snapshot.data()?.data;
+
+  if (!snapshot.exists || !data) {
     return NextResponse.json({ enabled: true, data: null }, { status: 200 });
   }
 
-  if (!isValidChallengeStorage(data.data)) {
+  if (!isValidChallengeStorage(data)) {
     return NextResponse.json({ enabled: true, error: "remote-data-invalid" }, { status: 500 });
   }
 
-  return NextResponse.json({ enabled: true, data: data.data }, { status: 200 });
+  return NextResponse.json({ enabled: true, data }, { status: 200 });
 }
 
 export async function PUT(request: Request) {
-  const supabase = getSupabaseServerClient();
+  const db = getFirebaseDb();
 
-  if (!supabase) {
+  if (!db) {
     return NextResponse.json({ enabled: false }, { status: 200 });
   }
 
@@ -73,18 +113,15 @@ export async function PUT(request: Request) {
     return NextResponse.json({ enabled: true, error: "invalid-storage" }, { status: 400 });
   }
 
-  const { error } = await supabase
-    .from(TABLE_NAME)
-    .upsert(
+  try {
+    await db.collection(COLLECTION_NAME).doc(STATE_ID).set(
       {
-        id: STATE_ID,
         data: nextStorage satisfies ChallengeStorage,
-        updated_at: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
       },
-      { onConflict: "id" },
+      { merge: true },
     );
-
-  if (error) {
+  } catch {
     return NextResponse.json({ enabled: true, error: "remote-save-failed" }, { status: 500 });
   }
 
