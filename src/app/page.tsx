@@ -223,6 +223,12 @@ export default function Home() {
           <p className="mt-2 text-zinc-600">매일 전달받은 참여 현황을 붙여넣어 Day 1~30 기록을 관리하세요.</p>
         </header>
 
+        {error && (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-950" role="alert">
+            {error}
+          </div>
+        )}
+
         <SessionSelector
           storage={storage}
           selectedSessionId={selectedSessionId}

@@ -6,7 +6,6 @@ import {
   BEFORE_RESTORE_KEY,
   createInitialStorage,
   parseStoredStorage,
-  readStorage,
   serializeStorage,
   STORAGE_KEY,
   writeStorage,
@@ -67,34 +66,24 @@ export function useChallengeStorage() {
         if (cancelled) return;
 
         setRemoteEnabled(remote.enabled);
-        const nextStorage = remote.enabled
-          ? remote.data ?? createInitialStorage()
-          : readStorage(window.localStorage) ?? createInitialStorage();
+        const nextStorage = remote.data ?? createInitialStorage();
 
         setStorage(nextStorage);
         setSelectedSessionId(nextStorage.currentSessionId);
         setCanUndoRestore(Boolean(window.localStorage.getItem(BEFORE_RESTORE_KEY)));
         setStatus("ready");
-        setError(remote.enabled ? null : "DB 환경변수가 없어 이 브라우저에만 저장됩니다.");
+        setError(remote.enabled ? null : "DB 환경변수가 없어 데이터베이스에 저장되지 않습니다.");
         loadedRef.current = true;
       } catch {
         if (cancelled) return;
 
-        try {
-          const restored = readStorage(window.localStorage);
-          const nextStorage = restored ?? createInitialStorage();
-          setStorage(nextStorage);
-          setSelectedSessionId(nextStorage.currentSessionId);
-          setCanUndoRestore(Boolean(window.localStorage.getItem(BEFORE_RESTORE_KEY)));
-          setStatus("error");
-          setError("DB 데이터 복원 실패. 이 브라우저 저장 데이터로 임시로 열었습니다.");
-          loadedRef.current = true;
-        } catch {
-          setStorage(createInitialStorage());
-          setStatus("error");
-          setError("저장 데이터 복원 실패");
-          loadedRef.current = true;
-        }
+        const nextStorage = createInitialStorage();
+        setStorage(nextStorage);
+        setSelectedSessionId(nextStorage.currentSessionId);
+        setCanUndoRestore(false);
+        setStatus("error");
+        setError("DB 연결 실패. Supabase 환경변수와 테이블 설정을 확인해주세요.");
+        loadedRef.current = true;
       }
     }
 
@@ -124,7 +113,7 @@ export function useChallengeStorage() {
         setLastSavedAt(now);
         setStatus("saved");
         setRemoteEnabled(savedRemotely);
-        setError(savedRemotely ? null : "DB 환경변수가 없어 이 브라우저에만 저장됩니다.");
+        setError(savedRemotely ? null : "DB 환경변수가 없어 데이터베이스에 저장되지 않습니다.");
       } catch {
         if (cancelled) return;
         try {
@@ -133,7 +122,7 @@ export function useChallengeStorage() {
           // The visible error message below covers local save failure too.
         }
         setStatus("error");
-        setError(remoteEnabled ? "DB 저장 실패. 이 브라우저에는 임시 저장했습니다." : "localStorage 저장 실패");
+        setError(remoteEnabled ? "DB 저장 실패. Supabase 연결을 확인해주세요." : "DB 저장이 비활성화되어 있습니다.");
       }
     }
 
