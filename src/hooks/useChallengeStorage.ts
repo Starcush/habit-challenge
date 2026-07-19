@@ -12,6 +12,41 @@ import {
   writeStorage,
 } from "@/lib/challenge-storage";
 
+type RemoteStorageResponse = {
+  enabled: boolean;
+  data: ChallengeStorage | null;
+};
+
+async function fetchRemoteStorage(): Promise<RemoteStorageResponse> {
+  const response = await fetch("/api/storage", {
+    method: "GET",
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    throw new Error("remote-read-failed");
+  }
+
+  return response.json() as Promise<RemoteStorageResponse>;
+}
+
+async function saveRemoteStorage(storage: ChallengeStorage): Promise<boolean> {
+  const response = await fetch("/api/storage", {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ data: storage }),
+  });
+
+  if (!response.ok) {
+    throw new Error("remote-save-failed");
+  }
+
+  const result = (await response.json()) as { enabled: boolean };
+  return result.enabled;
+}
+
 export function useChallengeStorage() {
   const [storage, setStorage] = useState<ChallengeStorage | null>(null);
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
@@ -19,24 +54,54 @@ export function useChallengeStorage() {
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [canUndoRestore, setCanUndoRestore] = useState(false);
+  const [remoteEnabled, setRemoteEnabled] = useState(false);
   const loadedRef = useRef(false);
   const suppressSaveRef = useRef(false);
 
   useEffect(() => {
-    try {
-      const restored = readStorage(window.localStorage);
-      const nextStorage = restored ?? createInitialStorage();
-      setStorage(nextStorage);
-      setSelectedSessionId(nextStorage.currentSessionId);
-      setCanUndoRestore(Boolean(window.localStorage.getItem(BEFORE_RESTORE_KEY)));
-      setStatus("ready");
-      loadedRef.current = true;
-    } catch {
-      setStorage(createInitialStorage());
-      setStatus("error");
-      setError("localStorage 데이터 복원 실패");
-      loadedRef.current = true;
+    let cancelled = false;
+
+    async function restoreStorage() {
+      try {
+        const remote = await fetchRemoteStorage();
+        if (cancelled) return;
+
+        setRemoteEnabled(remote.enabled);
+        const local = readStorage(window.localStorage);
+        const nextStorage = remote.data ?? local ?? createInitialStorage();
+
+        setStorage(nextStorage);
+        setSelectedSessionId(nextStorage.currentSessionId);
+        setCanUndoRestore(Boolean(window.localStorage.getItem(BEFORE_RESTORE_KEY)));
+        setStatus("ready");
+        setError(remote.enabled ? null : "DB 환경변수가 없어 이 브라우저에만 저장됩니다.");
+        loadedRef.current = true;
+      } catch {
+        if (cancelled) return;
+
+        try {
+          const restored = readStorage(window.localStorage);
+          const nextStorage = restored ?? createInitialStorage();
+          setStorage(nextStorage);
+          setSelectedSessionId(nextStorage.currentSessionId);
+          setCanUndoRestore(Boolean(window.localStorage.getItem(BEFORE_RESTORE_KEY)));
+          setStatus("error");
+          setError("DB 데이터 복원 실패. 이 브라우저 저장 데이터로 열었습니다.");
+          loadedRef.current = true;
+        } catch {
+          setStorage(createInitialStorage());
+          setStatus("error");
+          setError("저장 데이터 복원 실패");
+          loadedRef.current = true;
+        }
+      }
     }
+
+    restoreStorage();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -45,17 +110,37 @@ export function useChallengeStorage() {
       return;
     }
 
-    try {
-      setStatus("saving");
-      writeStorage(window.localStorage, storage);
-      const now = new Date().toISOString();
-      setLastSavedAt(now);
-      setStatus("saved");
-      setError(null);
-    } catch {
-      setStatus("error");
-      setError("localStorage 저장 실패");
+    const currentStorage = storage;
+    let cancelled = false;
+
+    async function saveStorage() {
+      try {
+        setStatus("saving");
+        writeStorage(window.localStorage, currentStorage);
+        const savedRemotely = await saveRemoteStorage(currentStorage);
+        if (cancelled) return;
+        const now = new Date().toISOString();
+        setLastSavedAt(now);
+        setStatus("saved");
+        setRemoteEnabled(savedRemotely);
+        setError(savedRemotely ? null : "DB 환경변수가 없어 이 브라우저에만 저장됩니다.");
+      } catch {
+        if (cancelled) return;
+        try {
+          writeStorage(window.localStorage, currentStorage);
+        } catch {
+          // The visible error message below covers local save failure too.
+        }
+        setStatus("error");
+        setError(remoteEnabled ? "DB 저장 실패. 이 브라우저에는 임시 저장했습니다." : "localStorage 저장 실패");
+      }
     }
+
+    saveStorage();
+
+    return () => {
+      cancelled = true;
+    };
   }, [storage]);
 
   const selectedSession = useMemo(() => {
