@@ -39,15 +39,14 @@ export function AttendanceTable({
         </button>
       </div>
       <div className="mt-4 max-h-[620px] overflow-auto rounded-lg border border-zinc-200">
-        <table className="min-w-[1240px] border-collapse text-sm sm:min-w-[1760px]">
+        <table className="min-w-[1240px] border-collapse text-sm">
           <thead className="sticky top-0 z-20 bg-zinc-100 text-zinc-600">
             <tr>
-              <th className="sticky left-0 z-30 w-32 min-w-32 border-b border-r-2 border-zinc-300 bg-zinc-200 px-3 py-3 text-left text-sm font-extrabold text-zinc-950 shadow-[6px_0_12px_-10px_rgba(24,24,27,0.55)] sm:w-64 sm:min-w-64 sm:px-4">
-                <span className="sm:hidden">이름</span>
-                <span className="hidden sm:inline">참여자 이름</span>
+              <th className="sticky left-0 z-30 w-32 min-w-32 border-b border-r-2 border-zinc-300 bg-zinc-200 px-3 py-3 text-left text-sm font-extrabold text-zinc-950 shadow-[6px_0_12px_-10px_rgba(24,24,27,0.55)]">
+                이름
               </th>
               {DAYS.map((day) => (
-                <th key={day} className="w-10 border-b border-r border-zinc-200 px-1 py-2 text-center sm:w-16 sm:px-2">
+                <th key={day} className="w-10 border-b border-r border-zinc-200 px-1 py-2 text-center">
                   Day {day}
                 </th>
               ))}
@@ -62,9 +61,9 @@ export function AttendanceTable({
               const stats = getParticipantStats(participant);
               return (
                 <tr key={participant.id} className="border-b border-zinc-100">
-                  <td className="sticky left-0 z-10 border-r-2 border-zinc-300 bg-zinc-50 p-1.5 shadow-[6px_0_12px_-10px_rgba(24,24,27,0.55)] sm:p-2">
+                  <td className="sticky left-0 z-10 border-r-2 border-zinc-300 bg-zinc-50 p-1.5 shadow-[6px_0_12px_-10px_rgba(24,24,27,0.55)]">
                     <input
-                      className="w-full truncate rounded-md border border-transparent bg-white px-2 py-2 text-sm font-extrabold text-zinc-950 outline-none focus:border-teal-500 focus:bg-white focus:ring-2 focus:ring-teal-100 read-only:bg-zinc-50 sm:px-3 sm:text-base"
+                      className="w-full truncate rounded-md border border-transparent bg-white px-2 py-2 text-sm font-extrabold text-zinc-950 outline-none focus:border-teal-500 focus:bg-white focus:ring-2 focus:ring-teal-100 read-only:bg-zinc-50"
                       value={participant.name}
                       onChange={(event) => onNameChange(participant.id, event.target.value)}
                       readOnly={readOnly}
@@ -79,7 +78,7 @@ export function AttendanceTable({
                       <td key={day} className="border-r border-zinc-100 p-1 text-center">
                         <button
                           type="button"
-                          className={`h-8 w-9 rounded-md border text-sm font-bold disabled:cursor-not-allowed sm:h-9 sm:w-12 ${
+                          className={`h-8 w-9 rounded-md border text-sm font-bold disabled:cursor-not-allowed ${
                             value === "O"
                               ? "border-emerald-200 bg-emerald-50 text-emerald-800"
                               : value === "X"

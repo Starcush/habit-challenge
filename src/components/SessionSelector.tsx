@@ -68,7 +68,7 @@ export function SessionSelector({
                 ))}
             </select>
           </label>
-          <div className="hidden sm:block">
+          <div className="hidden">
             <span className="field-label">편집 모드</span>
             <label className="flex h-11 items-center gap-2 rounded-lg border border-zinc-300 px-3 text-sm">
               <input
@@ -87,10 +87,10 @@ export function SessionSelector({
       </div>
       <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-5">
         <Info label="기수" value={selected.generation ? `${selected.generation}기` : "미지정"} />
-        <Info className="hidden sm:block" label="생성일" value={formatDateTime(selected.createdAt)} />
-        <Info className="hidden sm:block" label="마지막 저장 시간" value={formatDateTime(lastSavedAt ?? selected.updatedAt)} />
-        <Info className="hidden sm:block" label="자동 저장 상태" value={statusText} />
-        <Info className="hidden sm:block" label="안내" value={error ?? (isCurrent ? "현재 회차" : "이전 회차 읽기 전용")} />
+        <Info className="hidden" label="생성일" value={formatDateTime(selected.createdAt)} />
+        <Info className="hidden" label="마지막 저장 시간" value={formatDateTime(lastSavedAt ?? selected.updatedAt)} />
+        <Info className="hidden" label="자동 저장 상태" value={statusText} />
+        <Info className="hidden" label="안내" value={error ?? (isCurrent ? "현재 회차" : "이전 회차 읽기 전용")} />
       </div>
     </section>
   );
