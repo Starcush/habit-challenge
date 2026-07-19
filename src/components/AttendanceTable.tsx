@@ -1,7 +1,7 @@
 "use client";
 
-import { Plus, Trash2 } from "lucide-react";
-import type { AttendanceResult, ChallengeSession } from "@/types/challenge";
+import { FileDown, Trash2 } from "lucide-react";
+import type { AttendanceResult, ChallengeSession, ChallengeStorage } from "@/types/challenge";
 import { DAYS } from "@/lib/challenge-storage";
 import { getParticipantStats } from "@/lib/challenge-statistics";
 
@@ -12,20 +12,30 @@ function nextResult(value: AttendanceResult): AttendanceResult {
 }
 
 export function AttendanceTable({
+  storage,
   session,
-  readOnly,
+  selectedSessionId,
+  onSessionSelect,
+  onExcel,
   onCellChange,
   onNameChange,
-  onAddParticipant,
   onDeleteParticipant,
 }: {
+  storage: ChallengeStorage;
   session: ChallengeSession;
-  readOnly: boolean;
+  selectedSessionId: string;
+  onSessionSelect: (id: string) => void;
+  onExcel: () => void;
   onCellChange: (participantId: string, day: number, result: AttendanceResult) => void;
   onNameChange: (participantId: string, name: string) => void;
-  onAddParticipant: () => void;
   onDeleteParticipant: (participantId: string) => void;
 }) {
+  const sessions = Object.values(storage.sessions).sort((a, b) => {
+    const left = a.generation ?? Number.MAX_SAFE_INTEGER;
+    const right = b.generation ?? Number.MAX_SAFE_INTEGER;
+    if (left !== right) return left - right;
+    return b.createdAt.localeCompare(a.createdAt);
+  });
   const sortedParticipants = session.participants
     .map((participant, index) => ({
       participant,
@@ -41,15 +51,32 @@ export function AttendanceTable({
 
   return (
     <section className="rounded-lg border border-zinc-200 bg-white p-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h2 className="text-base font-bold text-zinc-950">Day 1~Day 30 누적표</h2>
           <p className="mt-1 text-sm text-zinc-500">참여율 높은 순으로 표시됩니다. 셀 변경 순서: 빈칸 → O → X → 빈칸</p>
         </div>
-        <button className="secondary-button disabled:cursor-not-allowed disabled:opacity-50" onClick={onAddParticipant} disabled={readOnly} type="button">
-          <Plus size={16} aria-hidden />
-          참여자 추가
-        </button>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+          <label className="min-w-56">
+            <span className="field-label">기수 선택</span>
+            <select
+              className="text-input"
+              value={selectedSessionId}
+              onChange={(event) => onSessionSelect(event.target.value)}
+              aria-label="누적표 기수 선택"
+            >
+              {sessions.map((candidate) => (
+                <option key={candidate.id} value={candidate.id}>
+                  {candidate.generation ? `${candidate.generation}기` : candidate.title}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button className="secondary-button" onClick={onExcel} type="button">
+            <FileDown size={16} aria-hidden />
+            엑셀표로 내보내기
+          </button>
+        </div>
       </div>
       <div className="mt-4 max-h-[620px] overflow-auto rounded-lg border border-zinc-200">
         <table className="min-w-[1240px] border-collapse text-sm">
@@ -78,8 +105,6 @@ export function AttendanceTable({
                       className="w-full truncate rounded-md border border-transparent bg-white px-2 py-2 text-sm font-extrabold text-zinc-950 outline-none focus:border-teal-500 focus:bg-white focus:ring-2 focus:ring-teal-100 read-only:bg-zinc-50"
                       value={participant.name}
                       onChange={(event) => onNameChange(participant.id, event.target.value)}
-                      readOnly={readOnly}
-                      aria-readonly={readOnly}
                       aria-label={`${participant.name} 이름 수정`}
                       title={participant.name}
                     />
@@ -97,7 +122,6 @@ export function AttendanceTable({
                                 ? "border-rose-200 bg-rose-50 text-rose-800"
                                 : "border-zinc-200 bg-white text-zinc-400"
                           }`}
-                          disabled={readOnly}
                           onClick={() => onCellChange(participant.id, day, nextResult(value))}
                           aria-label={`${participant.name} Day ${day} ${value ?? "빈칸"} 변경`}
                         >
@@ -113,7 +137,6 @@ export function AttendanceTable({
                     <button
                       className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-zinc-200 text-rose-700 disabled:cursor-not-allowed disabled:opacity-40"
                       onClick={() => onDeleteParticipant(participant.id)}
-                      disabled={readOnly}
                       type="button"
                       aria-label={`${participant.name} 삭제`}
                     >

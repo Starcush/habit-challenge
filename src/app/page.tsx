@@ -2,12 +2,9 @@
 
 import { useState } from "react";
 import { AttendanceTable } from "@/components/AttendanceTable";
-import { BackupRestore } from "@/components/BackupRestore";
 import { ChallengeInput } from "@/components/ChallengeInput";
-import { NewSessionDialog } from "@/components/NewSessionDialog";
 import { OverwriteDayDialog } from "@/components/OverwriteDayDialog";
 import { ParsePreview } from "@/components/ParsePreview";
-import { SessionSelector } from "@/components/SessionSelector";
 import { SummaryCards } from "@/components/SummaryCards";
 import { Toast, type ToastMessage } from "@/components/Toast";
 import { useChallengeStorage } from "@/hooks/useChallengeStorage";
@@ -15,12 +12,10 @@ import { downloadSessionExcel } from "@/lib/challenge-export";
 import { isValidDay, parseChallengeText } from "@/lib/challenge-parser";
 import {
   applyDayResults,
-  createParticipant,
   createSession,
   getGenerationSessionId,
   getOverwriteDiff,
   hasExistingResultsForDay,
-  normalizeParticipant,
 } from "@/lib/challenge-storage";
 import type {
   AttendanceResult,
@@ -43,18 +38,12 @@ export default function Home() {
     setSelectedSessionId,
     updateStorage,
     markUserChange,
-    status,
-    lastSavedAt,
     error,
   } = useChallengeStorage();
   const [input, setInput] = useState("");
   const [parsed, setParsed] = useState<ParsedChallenge | null>(null);
-  const [editMode, setEditMode] = useState(false);
   const [pendingOverwrite, setPendingOverwrite] = useState<PendingOverwrite | null>(null);
-  const [showNewSession, setShowNewSession] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
-
-  const readOnly = Boolean(storage && selectedSessionId !== storage.currentSessionId && !editMode);
 
   const addToast = (type: ToastMessage["type"], message: string) => {
     const id = `${Date.now()}-${Math.random()}`;
@@ -84,7 +73,6 @@ export default function Home() {
       const sessionId = getGenerationSessionId(result.generation);
       if (storage?.sessions[sessionId]) {
         setSelectedSessionId(sessionId);
-        setEditMode(false);
       }
     }
     if (!result.generation) addToast("error", "기수를 찾지 못했습니다.");
@@ -126,7 +114,6 @@ export default function Home() {
       };
     });
     setSelectedSessionId(targetSessionId);
-    setEditMode(false);
     setPendingOverwrite(null);
     addToast("success", `${generation}기 Day ${day} 기록을 저장했습니다.`);
   };
@@ -168,48 +155,12 @@ export default function Home() {
     }));
   };
 
-  const addParticipant = () => {
-    updateSelectedSession((session) => ({
-      ...session,
-      participants: [...session.participants, createParticipant(`새 참여자 ${session.participants.length + 1}`)],
-    }));
-  };
-
   const deleteParticipant = (participantId: string) => {
     if (!window.confirm("참여자를 삭제하시겠습니까?")) return;
     updateSelectedSession((session) => ({
       ...session,
       participants: session.participants.filter((participant) => participant.id !== participantId),
     }));
-  };
-
-  const startNewSession = (keepParticipants: boolean, deleteCurrent = false) => {
-    if (!storage || !selectedSession) return;
-    const now = new Date().toISOString();
-    const participants = keepParticipants ? selectedSession.participants.map(normalizeParticipant) : [];
-    const nextSession = createSession({
-      title: "새 습관 챌린지",
-      participants,
-    });
-    markUserChange();
-    updateStorage((current) => {
-      const sessions = { ...current.sessions };
-      if (deleteCurrent) {
-        delete sessions[current.currentSessionId];
-      } else {
-        sessions[current.currentSessionId] = { ...sessions[current.currentSessionId], completedAt: now, updatedAt: now };
-      }
-      sessions[nextSession.id] = nextSession;
-      return {
-        ...current,
-        currentSessionId: nextSession.id,
-        sessions,
-      };
-    });
-    setSelectedSessionId(nextSession.id);
-    setEditMode(false);
-    setShowNewSession(false);
-    addToast("success", "새 회차를 시작했습니다.");
   };
 
   const downloadExcel = () => {
@@ -245,24 +196,6 @@ export default function Home() {
           </div>
         )}
 
-        <SessionSelector
-          storage={storage}
-          selectedSessionId={selectedSessionId}
-          onSelect={(id) => {
-            setSelectedSessionId(id);
-            setEditMode(false);
-          }}
-          onNewSession={() => setShowNewSession(true)}
-          onTitleChange={(title) => updateSelectedSession((session) => ({ ...session, title }))}
-          editMode={editMode}
-          onEditModeChange={setEditMode}
-          status={status}
-          lastSavedAt={lastSavedAt}
-          error={error}
-        />
-
-        <BackupRestore onExcel={downloadExcel} />
-
         <ChallengeInput value={input} onChange={setInput} onAnalyze={analyze} />
         <ParsePreview
           parsed={parsed}
@@ -283,11 +216,15 @@ export default function Home() {
 
         <SummaryCards session={selectedSession} />
         <AttendanceTable
+          storage={storage}
           session={selectedSession}
-          readOnly={readOnly}
+          selectedSessionId={selectedSessionId}
+          onSessionSelect={(id) => {
+            setSelectedSessionId(id);
+          }}
+          onExcel={downloadExcel}
           onCellChange={updateCell}
           onNameChange={updateName}
-          onAddParticipant={addParticipant}
           onDeleteParticipant={deleteParticipant}
         />
       </div>
@@ -302,17 +239,6 @@ export default function Home() {
         />
       )}
 
-      {showNewSession && (
-        <NewSessionDialog
-          onKeep={(keepParticipants) => startNewSession(keepParticipants)}
-          onDownloadAndStart={() => {
-            downloadExcel();
-            startNewSession(true);
-          }}
-          onDeleteAndStart={() => startNewSession(false, true)}
-          onCancel={() => setShowNewSession(false)}
-        />
-      )}
     </main>
   );
 }
