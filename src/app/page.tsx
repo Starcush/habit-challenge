@@ -219,8 +219,7 @@ export default function Home() {
       <Toast messages={toasts} onClose={(id) => setToasts((current) => current.filter((toast) => toast.id !== id))} />
       <div className="mx-auto flex max-w-7xl flex-col gap-5">
         <header className="rounded-lg border border-zinc-200 bg-white p-6">
-          <p className="text-sm font-bold text-teal-700">localStorage 자동 저장</p>
-          <h1 className="mt-2 text-3xl font-bold text-zinc-950">습관 챌린지 출석 관리</h1>
+          <h1 className="text-3xl font-bold text-zinc-950">습관 챌린지 출석 관리</h1>
           <p className="mt-2 text-zinc-600">매일 전달받은 참여 현황을 붙여넣어 Day 1~30 기록을 관리하세요.</p>
         </header>
 
