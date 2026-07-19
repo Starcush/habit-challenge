@@ -6,21 +6,29 @@ import { getSessionStats } from "@/lib/challenge-statistics";
 export function SummaryCards({ session }: { session: ChallengeSession }) {
   const stats = getSessionStats(session);
   const cards = [
-    ["총 참여자 수", `${stats.participantCount}명`],
-    ["입력된 Day", `${stats.filledDays}일`],
-    ["전체 O 횟수", `${stats.totalO}회`],
-    ["전체 X 횟수", `${stats.totalX}회`],
-    ["평균 참여율", `${stats.averageRate}%`],
+    ["참여자", `${stats.participantCount}명`],
+    ["입력 Day", `${stats.filledDays}일`],
+    ["O", `${stats.totalO}회`],
+    ["X", `${stats.totalX}회`],
+    ["평균", `${stats.averageRate}%`],
   ];
 
   return (
-    <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" aria-label="요약 통계">
-      {cards.map(([label, value]) => (
-        <div key={label} className="rounded-lg border border-zinc-200 bg-white p-4">
-          <p className="text-xs font-medium text-zinc-500">{label}</p>
-          <p className="mt-2 text-2xl font-bold text-zinc-950">{value}</p>
-        </div>
-      ))}
+    <section
+      className="rounded-lg border border-zinc-200 bg-white px-4 py-3 text-sm text-zinc-700"
+      aria-label="요약 통계"
+    >
+      <div className="flex flex-wrap items-center gap-y-2">
+        {cards.map(([label, value], index) => (
+          <div
+            key={label}
+            className={`flex items-baseline gap-1.5 pr-3 ${index > 0 ? "border-l border-zinc-200 pl-3" : ""}`}
+          >
+            <span className="font-medium text-zinc-500">{label}</span>
+            <span className="text-base font-extrabold text-zinc-950">{value}</span>
+          </div>
+        ))}
+      </div>
     </section>
   );
 }
