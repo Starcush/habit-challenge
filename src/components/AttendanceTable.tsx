@@ -26,12 +26,25 @@ export function AttendanceTable({
   onAddParticipant: () => void;
   onDeleteParticipant: (participantId: string) => void;
 }) {
+  const sortedParticipants = session.participants
+    .map((participant, index) => ({
+      participant,
+      index,
+      stats: getParticipantStats(participant),
+    }))
+    .sort((a, b) => {
+      if (b.stats.rate !== a.stats.rate) return b.stats.rate - a.stats.rate;
+      if (b.stats.success !== a.stats.success) return b.stats.success - a.stats.success;
+      if (a.stats.fail !== b.stats.fail) return a.stats.fail - b.stats.fail;
+      return a.index - b.index;
+    });
+
   return (
     <section className="rounded-lg border border-zinc-200 bg-white p-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-base font-bold text-zinc-950">Day 1~Day 30 누적표</h2>
-          <p className="mt-1 text-sm text-zinc-500">셀 변경 순서: 빈칸 → O → X → 빈칸</p>
+          <p className="mt-1 text-sm text-zinc-500">참여율 높은 순으로 표시됩니다. 셀 변경 순서: 빈칸 → O → X → 빈칸</p>
         </div>
         <button className="secondary-button disabled:cursor-not-allowed disabled:opacity-50" onClick={onAddParticipant} disabled={readOnly} type="button">
           <Plus size={16} aria-hidden />
@@ -57,8 +70,7 @@ export function AttendanceTable({
             </tr>
           </thead>
           <tbody>
-            {session.participants.map((participant) => {
-              const stats = getParticipantStats(participant);
+            {sortedParticipants.map(({ participant, stats }) => {
               return (
                 <tr key={participant.id} className="border-b border-zinc-100">
                   <td className="sticky left-0 z-10 border-r-2 border-zinc-300 bg-zinc-50 p-1.5 shadow-[6px_0_12px_-10px_rgba(24,24,27,0.55)]">
