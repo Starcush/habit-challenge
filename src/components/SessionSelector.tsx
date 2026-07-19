@@ -68,7 +68,7 @@ export function SessionSelector({
                 ))}
             </select>
           </label>
-          <div>
+          <div className="hidden sm:block">
             <span className="field-label">편집 모드</span>
             <label className="flex h-11 items-center gap-2 rounded-lg border border-zinc-300 px-3 text-sm">
               <input
@@ -87,18 +87,18 @@ export function SessionSelector({
       </div>
       <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-5">
         <Info label="기수" value={selected.generation ? `${selected.generation}기` : "미지정"} />
-        <Info label="생성일" value={formatDateTime(selected.createdAt)} />
-        <Info label="마지막 저장 시간" value={formatDateTime(lastSavedAt ?? selected.updatedAt)} />
-        <Info label="자동 저장 상태" value={statusText} />
-        <Info label="안내" value={error ?? (isCurrent ? "현재 회차" : "이전 회차 읽기 전용")} />
+        <Info className="hidden sm:block" label="생성일" value={formatDateTime(selected.createdAt)} />
+        <Info className="hidden sm:block" label="마지막 저장 시간" value={formatDateTime(lastSavedAt ?? selected.updatedAt)} />
+        <Info className="hidden sm:block" label="자동 저장 상태" value={statusText} />
+        <Info className="hidden sm:block" label="안내" value={error ?? (isCurrent ? "현재 회차" : "이전 회차 읽기 전용")} />
       </div>
     </section>
   );
 }
 
-function Info({ label, value }: { label: string; value: string }) {
+function Info({ label, value, className = "" }: { label: string; value: string; className?: string }) {
   return (
-    <div className="rounded-lg bg-zinc-50 p-3">
+    <div className={`rounded-lg bg-zinc-50 p-3 ${className}`}>
       <p className="text-xs font-medium text-zinc-500">{label}</p>
       <p className="mt-1 font-semibold text-zinc-950">{value}</p>
     </div>

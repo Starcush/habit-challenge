@@ -32,17 +32,17 @@ export function ParsePreview({
         </button>
       </div>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-5">
+      <div className="mt-4 grid grid-cols-6 gap-2 sm:grid-cols-5 sm:gap-3">
         {[
           ["감지한 기수", parsed.generation ? `${parsed.generation}기` : "찾지 못함"],
           ["감지한 Day", parsed.day ? `Day ${parsed.day}` : "찾지 못함"],
           ["참여자 수", `${parsed.participants.length}명`],
           ["O 인원 수", `${successCount}명`],
           ["X 인원 수", `${failCount}명`],
-        ].map(([label, value]) => (
-          <div key={label} className="rounded-lg bg-zinc-50 p-3">
-            <p className="text-xs font-medium text-zinc-500">{label}</p>
-            <p className="mt-1 font-bold text-zinc-950">{value}</p>
+        ].map(([label, value], index) => (
+          <div key={label} className={`${index < 2 ? "col-span-3" : "col-span-2"} rounded-lg bg-zinc-50 p-3 sm:col-span-1`}>
+            <p className="text-[11px] font-medium text-zinc-500 sm:text-xs">{label}</p>
+            <p className="mt-1 text-base font-bold text-zinc-950 sm:text-lg">{value}</p>
           </div>
         ))}
       </div>
