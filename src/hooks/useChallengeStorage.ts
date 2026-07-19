@@ -67,8 +67,9 @@ export function useChallengeStorage() {
         if (cancelled) return;
 
         setRemoteEnabled(remote.enabled);
-        const local = readStorage(window.localStorage);
-        const nextStorage = remote.data ?? local ?? createInitialStorage();
+        const nextStorage = remote.enabled
+          ? remote.data ?? createInitialStorage()
+          : readStorage(window.localStorage) ?? createInitialStorage();
 
         setStorage(nextStorage);
         setSelectedSessionId(nextStorage.currentSessionId);
@@ -86,7 +87,7 @@ export function useChallengeStorage() {
           setSelectedSessionId(nextStorage.currentSessionId);
           setCanUndoRestore(Boolean(window.localStorage.getItem(BEFORE_RESTORE_KEY)));
           setStatus("error");
-          setError("DB 데이터 복원 실패. 이 브라우저 저장 데이터로 열었습니다.");
+          setError("DB 데이터 복원 실패. 이 브라우저 저장 데이터로 임시로 열었습니다.");
           loadedRef.current = true;
         } catch {
           setStorage(createInitialStorage());
