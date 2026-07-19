@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { applyDayResults, createInitialStorage, parseStoredStorage, readStorage, serializeStorage, writeStorage } from "@/lib/challenge-storage";
+import {
+  applyDayResults,
+  createInitialStorage,
+  createSession,
+  getGenerationSessionId,
+  parseStoredStorage,
+  readStorage,
+  serializeStorage,
+  writeStorage,
+} from "@/lib/challenge-storage";
 
 class MemoryStorage implements Pick<Storage, "getItem" | "setItem"> {
   private store = new Map<string, string>();
@@ -71,5 +80,14 @@ describe("challenge storage", () => {
 
     expect(overwritten.participants.find((participant) => participant.name === "백수정")?.results[1]).toBe("X");
     expect(overwritten.participants.find((participant) => participant.name === "김윤정")?.results[1]).toBeNull();
+  });
+
+  it("creates deterministic session ids for generation-based documents", () => {
+    const id = getGenerationSessionId(28);
+    const session = createSession({ id, generation: 28, title: "습관챌린지 28기" });
+
+    expect(id).toBe("generation-28");
+    expect(session.id).toBe("generation-28");
+    expect(session.generation).toBe(28);
   });
 });

@@ -14,6 +14,10 @@ export const DAYS = Array.from({ length: 30 }, (_, index) => index + 1);
 const createId = (prefix: string): string =>
   `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
 
+export function getGenerationSessionId(generation: number): string {
+  return `generation-${generation}`;
+}
+
 export function emptyResults(): Record<number, AttendanceResult> {
   return DAYS.reduce<Record<number, AttendanceResult>>((acc, day) => {
     acc[day] = null;
@@ -32,11 +36,11 @@ export function createParticipant(name: string, now = new Date().toISOString()):
 }
 
 export function createSession(
-  options: { title?: string; generation?: number | null; participants?: Participant[] } = {},
+  options: { id?: string; title?: string; generation?: number | null; participants?: Participant[] } = {},
 ): ChallengeSession {
   const now = new Date().toISOString();
   return {
-    id: createId("session"),
+    id: options.id ?? createId("session"),
     title: options.title ?? "새 습관 챌린지",
     generation: options.generation ?? null,
     participants: (options.participants ?? []).map((participant) => ({

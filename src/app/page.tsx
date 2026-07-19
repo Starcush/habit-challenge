@@ -17,6 +17,7 @@ import {
   applyDayResults,
   createParticipant,
   createSession,
+  getGenerationSessionId,
   getOverwriteDiff,
   hasExistingResultsForDay,
   normalizeParticipant,
@@ -79,6 +80,13 @@ export default function Home() {
   const analyze = () => {
     const result = parseChallengeText(input);
     setParsed(result);
+    if (result.generation) {
+      const sessionId = getGenerationSessionId(result.generation);
+      if (storage?.sessions[sessionId]) {
+        setSelectedSessionId(sessionId);
+        setEditMode(false);
+      }
+    }
     if (!result.generation) addToast("error", "기수를 찾지 못했습니다.");
     if (result.day === null) addToast("error", "Day를 찾지 못했습니다.");
     if (result.day !== null && !isValidDay(result.day)) addToast("error", "Day가 1~30 범위를 벗어났습니다.");
@@ -87,44 +95,52 @@ export default function Home() {
   };
 
   const commitParsedResults = (mode: "partial" | "overwrite") => {
-    if (!parsed || !selectedSession || !selectedSessionId || !isValidDay(parsed.day) || !parsed.generation) return;
+    if (!parsed || !storage || !isValidDay(parsed.day) || !parsed.generation) return;
     const day = parsed.day;
     const generation = parsed.generation;
     const participants = parsed.participants;
+    const targetSessionId = getGenerationSessionId(generation);
     markUserChange();
     updateStorage((current) => {
-      const baseSession = current.sessions[selectedSessionId];
+      const baseSession =
+        current.sessions[targetSessionId] ??
+        createSession({
+          id: targetSessionId,
+          title: `습관챌린지 ${generation}기`,
+          generation,
+        });
       const nextSession = applyDayResults(baseSession, day, participants, mode);
       const shouldAutoTitle = nextSession.title === "새 습관 챌린지";
       return {
         ...current,
+        currentSessionId: targetSessionId,
         sessions: {
           ...current.sessions,
-          [selectedSessionId]: {
+          [targetSessionId]: {
             ...nextSession,
+            id: targetSessionId,
             generation,
             title: shouldAutoTitle ? `습관챌린지 ${generation}기` : nextSession.title,
           },
         },
       };
     });
+    setSelectedSessionId(targetSessionId);
+    setEditMode(false);
     setPendingOverwrite(null);
-    addToast("success", `Day ${day} 기록을 저장했습니다.`);
+    addToast("success", `${generation}기 Day ${day} 기록을 저장했습니다.`);
   };
 
   const saveParsed = () => {
-    if (!parsed || !selectedSession || !isValidDay(parsed.day) || !parsed.generation || parsed.participants.length === 0) {
+    if (!parsed || !storage || !isValidDay(parsed.day) || !parsed.generation || parsed.participants.length === 0) {
       addToast("error", "저장할 수 있는 분석 결과가 아닙니다.");
       return;
     }
-    if (readOnly) {
-      addToast("error", "이전 회차는 편집 모드를 켠 뒤 수정할 수 있습니다.");
-      return;
-    }
-    if (hasExistingResultsForDay(selectedSession, parsed.day)) {
+    const targetSession = storage.sessions[getGenerationSessionId(parsed.generation)];
+    if (targetSession && hasExistingResultsForDay(targetSession, parsed.day)) {
       setPendingOverwrite({
         day: parsed.day,
-        diff: getOverwriteDiff(selectedSession, parsed.day, parsed.participants),
+        diff: getOverwriteDiff(targetSession, parsed.day, parsed.participants),
       });
       addToast("info", "이미 저장된 Day입니다. 저장 방식을 선택해주세요.");
       return;

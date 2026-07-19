@@ -40,6 +40,26 @@ FIREBASE_PRIVATE_KEY=...
 
 `FIREBASE_PRIVATE_KEY`는 줄바꿈을 `\n` 형태로 넣어도 앱에서 자동 처리합니다.
 
+## Firestore 저장 구조
+
+기수별 회차를 별도 문서로 저장합니다.
+
+```text
+habitChallengeMeta/default
+  currentSessionId: "generation-28"
+  version: 1
+
+habitChallengeSessions/generation-28
+  generation: 28
+  participants: [...]
+
+habitChallengeSessions/generation-29
+  generation: 29
+  participants: [...]
+```
+
+텍스트에서 `28기`가 감지되면 `generation-28` 문서를 찾고, 없으면 새로 만든 뒤 해당 Day 결과를 저장합니다.
+
 ## 실행
 
 ```bash
