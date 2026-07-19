@@ -9,7 +9,6 @@ export const dynamic = "force-dynamic";
 const STATE_ID = "default";
 const META_COLLECTION_NAME = "habitChallengeMeta";
 const SESSIONS_COLLECTION_NAME = "habitChallengeSessions";
-const LEGACY_COLLECTION_NAME = "habitChallengeState";
 
 function getServiceAccountFromJson() {
   const rawJson = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
@@ -117,17 +116,6 @@ function buildStorageFromSessions(
   return isValidChallengeStorage(storage) ? storage : null;
 }
 
-async function readLegacyStorage(db: ReturnType<typeof getFirestore>): Promise<ChallengeStorage | null> {
-  const snapshot = await db.collection(LEGACY_COLLECTION_NAME).doc(STATE_ID).get();
-  const data = snapshot.data()?.data;
-
-  if (!snapshot.exists || !data || !isValidChallengeStorage(data)) {
-    return null;
-  }
-
-  return normalizeStorageSessionIds(data);
-}
-
 export async function GET() {
   const db = getFirebaseDb();
 
@@ -162,15 +150,6 @@ export async function GET() {
 
   if (storage) {
     return NextResponse.json({ enabled: true, data: storage }, { status: 200 });
-  }
-
-  try {
-    const legacyStorage = await readLegacyStorage(db);
-    if (legacyStorage) {
-      return NextResponse.json({ enabled: true, data: legacyStorage }, { status: 200 });
-    }
-  } catch {
-    return NextResponse.json({ enabled: true, error: "remote-read-failed" }, { status: 500 });
   }
 
   return NextResponse.json({ enabled: true, data: null }, { status: 200 });
