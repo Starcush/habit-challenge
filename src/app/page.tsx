@@ -1,10 +1,9 @@
 "use client";
 
-import { useRef, useState, type ChangeEvent } from "react";
+import { useState } from "react";
 import { AttendanceTable } from "@/components/AttendanceTable";
 import { BackupRestore } from "@/components/BackupRestore";
 import { ChallengeInput } from "@/components/ChallengeInput";
-import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { NewSessionDialog } from "@/components/NewSessionDialog";
 import { OverwriteDayDialog } from "@/components/OverwriteDayDialog";
 import { ParsePreview } from "@/components/ParsePreview";
@@ -12,7 +11,6 @@ import { SessionSelector } from "@/components/SessionSelector";
 import { SummaryCards } from "@/components/SummaryCards";
 import { Toast, type ToastMessage } from "@/components/Toast";
 import { useChallengeStorage } from "@/hooks/useChallengeStorage";
-import { createBackupFilename, createChallengeBackup, getBackupPreview, isValidChallengeBackup } from "@/lib/challenge-backup";
 import { downloadSessionExcel } from "@/lib/challenge-export";
 import { isValidDay, parseChallengeText } from "@/lib/challenge-parser";
 import {
@@ -25,7 +23,6 @@ import {
 } from "@/lib/challenge-storage";
 import type {
   AttendanceResult,
-  ChallengeBackup,
   ChallengeSession,
   DayOverwriteDiff,
   ParsedChallenge,
@@ -44,9 +41,6 @@ export default function Home() {
     selectedSessionId,
     setSelectedSessionId,
     updateStorage,
-    replaceStorageFromBackup,
-    undoRestore,
-    canUndoRestore,
     markUserChange,
     status,
     lastSavedAt,
@@ -57,9 +51,7 @@ export default function Home() {
   const [editMode, setEditMode] = useState(false);
   const [pendingOverwrite, setPendingOverwrite] = useState<PendingOverwrite | null>(null);
   const [showNewSession, setShowNewSession] = useState(false);
-  const [pendingRestore, setPendingRestore] = useState<ChallengeBackup | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const readOnly = Boolean(storage && selectedSessionId !== storage.currentSessionId && !editMode);
 
@@ -175,46 +167,6 @@ export default function Home() {
     }));
   };
 
-  const downloadJsonBackup = () => {
-    if (!storage) return;
-    try {
-      const backup = createChallengeBackup(storage);
-      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = createBackupFilename();
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
-      addToast("success", "JSON 백업 파일을 다운로드했습니다.");
-    } catch {
-      addToast("error", "JSON 백업 생성 실패");
-    }
-  };
-
-  const handleRestoreFile = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      addToast("error", "JSON 파일 크기가 너무 큽니다.");
-      return;
-    }
-    try {
-      const raw = await file.text();
-      const value = JSON.parse(raw) as unknown;
-      if (!isValidChallengeBackup(value)) {
-        addToast("error", "올바른 습관 챌린지 백업 파일이 아닙니다. 파일이 손상되었거나 지원하지 않는 형식입니다.");
-        return;
-      }
-      setPendingRestore(value);
-    } catch {
-      addToast("error", "JSON 파일 읽기 실패");
-    }
-  };
-
   const startNewSession = (keepParticipants: boolean, deleteCurrent = false) => {
     if (!storage || !selectedSession) return;
     const now = new Date().toISOString();
@@ -262,8 +214,6 @@ export default function Home() {
     );
   }
 
-  const restorePreview = pendingRestore ? getBackupPreview(pendingRestore) : null;
-
   return (
     <main className="min-h-screen p-4 sm:p-6 lg:p-8">
       <Toast messages={toasts} onClose={(id) => setToasts((current) => current.filter((toast) => toast.id !== id))} />
@@ -290,17 +240,7 @@ export default function Home() {
           error={error}
         />
 
-        <BackupRestore
-          storage={storage}
-          inputRef={fileInputRef}
-          onExcel={downloadExcel}
-          onBackup={downloadJsonBackup}
-          onRestoreFile={handleRestoreFile}
-          canUndoRestore={canUndoRestore}
-          onUndoRestore={() => {
-            if (undoRestore()) addToast("success", "복원 이전 상태로 되돌렸습니다.");
-          }}
-        />
+        <BackupRestore onExcel={downloadExcel} />
 
         <ChallengeInput value={input} onChange={setInput} onAnalyze={analyze} />
         <ParsePreview
@@ -351,41 +291,6 @@ export default function Home() {
           onDeleteAndStart={() => startNewSession(false, true)}
           onCancel={() => setShowNewSession(false)}
         />
-      )}
-
-      {pendingRestore && restorePreview && (
-        <ConfirmDialog
-          title="JSON 백업 복원 확인"
-          onClose={() => setPendingRestore(null)}
-          actions={
-            <>
-              <button className="secondary-button" onClick={() => setPendingRestore(null)} type="button">취소</button>
-              <button
-                className="primary-button"
-                onClick={() => {
-                  replaceStorageFromBackup(pendingRestore.data);
-                  setPendingRestore(null);
-                  addToast("success", "JSON 백업을 복원했습니다.");
-                }}
-                type="button"
-              >
-                백업 파일로 복원
-              </button>
-            </>
-          }
-        >
-          <div className="grid gap-3 sm:grid-cols-2">
-            <p>백업 생성일: {new Intl.DateTimeFormat("ko-KR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(restorePreview.exportedAt))}</p>
-            <p>회차 수: {restorePreview.sessionCount}개</p>
-            <p>현재 회차 이름: {restorePreview.currentTitle}</p>
-            <p>전체 참여자 수: {restorePreview.participantCount}명</p>
-            <p>전체 O 개수: {restorePreview.totalO}개</p>
-            <p>전체 X 개수: {restorePreview.totalX}개</p>
-          </div>
-          <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-amber-950">
-            복원하면 현재 브라우저에 저장된 데이터가 백업 파일의 내용으로 교체됩니다. 현재 기록을 보관하려면 먼저 JSON 백업을 다운로드해주세요.
-          </div>
-        </ConfirmDialog>
       )}
     </main>
   );
