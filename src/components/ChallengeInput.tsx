@@ -17,7 +17,7 @@ export function ChallengeInput({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-base font-bold text-zinc-950">텍스트 입력</h2>
-          <p className="mt-1 text-sm text-zinc-500">기수 표시 없이 카카오톡 참여 현황을 그대로 붙여넣으세요. D+1로 다시 시작하면 새 기수를 선택할 수 있어요.</p>
+          <p className="mt-1 text-sm text-zinc-500">기수 표시 없이 카카오톡 참여 현황을 그대로 붙여넣으세요. 저장할 기수는 분석 결과에서 고를 수 있어요.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button className="secondary-button" onClick={() => onChange(SAMPLE_INPUT)} type="button">

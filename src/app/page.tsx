@@ -13,12 +13,14 @@ import { isValidDay, parseChallengeText } from "@/lib/challenge-parser";
 import {
   applyDayResults,
   createSession,
+  getDefaultTargetGeneration,
+  getGenerationOptions,
   getGenerationSessionId,
   getNextGeneration,
   getOverwriteDiff,
   hasExistingResultsForDay,
-  hasSessionResults,
-  resolveImportGeneration,
+  isSkippedGeneration,
+  removeEmptySessions,
 } from "@/lib/challenge-storage";
 import type {
   AttendanceResult,
@@ -47,7 +49,7 @@ export default function Home() {
   const [input, setInput] = useState("");
   const [parsed, setParsed] = useState<ParsedChallenge | null>(null);
   const [pendingOverwrite, setPendingOverwrite] = useState<PendingOverwrite | null>(null);
-  const [startNextGeneration, setStartNextGeneration] = useState(false);
+  const [generationOverride, setGenerationOverride] = useState<number | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const addToast = (type: ToastMessage["type"], message: string) => {
@@ -75,7 +77,7 @@ export default function Home() {
     const result = parseChallengeText(input);
     setParsed(result);
     setPendingOverwrite(null);
-    setStartNextGeneration(false);
+    setGenerationOverride(null);
     if (result.generation) {
       const sessionId = getGenerationSessionId(result.generation);
       if (storage?.sessions[sessionId]) {
@@ -86,17 +88,17 @@ export default function Home() {
     if (result.day !== null && !isValidDay(result.day)) addToast("error", "Day가 1~30 범위를 벗어났습니다.");
     if (result.unparsedLines.length > 0) addToast("error", "일부 줄을 파싱하지 못했습니다.");
     if (result.duplicatedNames.length > 0) addToast("error", "동일한 이름이 두 번 입력되었습니다.");
+    if (storage && result.generation !== null && isSkippedGeneration(storage, result.generation)) {
+      addToast("error", `${result.generation}기는 순서를 건너뛴 기수입니다. 제목의 기수를 확인해주세요.`);
+    }
   };
 
-  const currentSession = storage?.sessions[storage.currentSessionId];
-  const canStartNextGeneration = Boolean(
-    parsed && parsed.generation === null && parsed.day === 1 && currentSession && hasSessionResults(currentSession),
-  );
-  const targetGeneration = storage && parsed
-    ? canStartNextGeneration && startNextGeneration
-      ? getNextGeneration(storage)
-      : resolveImportGeneration(storage, parsed.generation)
-    : null;
+  const defaultTargetGeneration = storage && parsed ? getDefaultTargetGeneration(storage, parsed) : null;
+  const targetGeneration = generationOverride ?? defaultTargetGeneration;
+  const generationOptions = storage
+    ? getGenerationOptions(storage, defaultTargetGeneration === null ? [] : [defaultTargetGeneration])
+    : { existing: [], created: [] };
+  const skippedGeneration = Boolean(storage && targetGeneration !== null && isSkippedGeneration(storage, targetGeneration));
 
   const commitParsedResults = (mode: "partial" | "overwrite") => {
     if (!parsed || !storage || !isValidDay(parsed.day) || !targetGeneration) return;
@@ -118,20 +120,23 @@ export default function Home() {
       return {
         ...current,
         currentSessionId: targetSessionId,
-        sessions: {
-          ...current.sessions,
-          [targetSessionId]: {
-            ...nextSession,
-            id: targetSessionId,
-            generation,
-            title: shouldAutoTitle ? `습관챌린지 ${generation}기` : nextSession.title,
+        sessions: removeEmptySessions(
+          {
+            ...current.sessions,
+            [targetSessionId]: {
+              ...nextSession,
+              id: targetSessionId,
+              generation,
+              title: shouldAutoTitle ? `습관챌린지 ${generation}기` : nextSession.title,
+            },
           },
-        },
+          targetSessionId,
+        ),
       };
     });
     setSelectedSessionId(targetSessionId);
     setParsed(null);
-    setStartNextGeneration(false);
+    setGenerationOverride(null);
     setPendingOverwrite(null);
     addToast("success", `${generation}기 Day ${day} 기록을 저장했습니다.`);
   };
@@ -231,10 +236,10 @@ export default function Home() {
         <ParsePreview
           parsed={parsed}
           targetGeneration={targetGeneration}
+          generationOptions={generationOptions}
+          onTargetGenerationChange={setGenerationOverride}
+          skippedGeneration={skippedGeneration}
           nextGeneration={storage ? getNextGeneration(storage) : 1}
-          canStartNextGeneration={canStartNextGeneration}
-          startNextGeneration={startNextGeneration}
-          onStartNextGenerationChange={setStartNextGeneration}
           onResultChange={(index, result: PreviewAttendanceResult) => {
             setParsed((current) =>
               current

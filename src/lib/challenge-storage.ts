@@ -80,6 +80,76 @@ export function hasSessionResults(session: ChallengeSession): boolean {
   return session.participants.some((participant) => Object.values(participant.results).some((result) => result !== null));
 }
 
+/**
+ * Drops sessions with no records except `keepId`. The app never creates an
+ * empty generation on purpose (only the initial 1기 placeholder), so this
+ * removes leftovers such as an unused 1기 after starting from 29기.
+ */
+export function removeEmptySessions(
+  sessions: Record<string, ChallengeSession>,
+  keepId: string,
+): Record<string, ChallengeSession> {
+  return Object.fromEntries(
+    Object.entries(sessions).filter(([id, session]) => id === keepId || hasSessionResults(session)),
+  );
+}
+
+export function hasResultsAfterDay(session: ChallengeSession, day: number): boolean {
+  return DAYS.some((candidate) => candidate > day && hasExistingResultsForDay(session, candidate));
+}
+
+/**
+ * Generation the preview selects by default.
+ * - An explicit generation in the text wins.
+ * - D+1 while the current generation already has Day 2+ records means a new cycle.
+ * - Otherwise (including D+1 when only Day 1 exists, i.e. a re-upload) the current generation.
+ */
+export function getDefaultTargetGeneration(
+  storage: ChallengeStorage,
+  parsed: { generation: number | null; day: number | null },
+): number {
+  if (parsed.generation !== null) return parsed.generation;
+  const current = storage.sessions[storage.currentSessionId];
+  if (parsed.day === 1 && current && hasResultsAfterDay(current, 1)) {
+    return getNextGeneration(storage);
+  }
+  return resolveImportGeneration(storage, null);
+}
+
+/**
+ * True when saving to this generation would create one that skips numbers
+ * (e.g. "5기" while only 1~2기 exist), which usually means a typo in the header.
+ * A database with no records yet never warns, so a gathering can start from
+ * its own numbering (e.g. 29기).
+ */
+export function isSkippedGeneration(storage: ChallengeStorage, generation: number): boolean {
+  const sessions = Object.values(storage.sessions);
+  if (sessions.some((session) => session.generation === generation)) return false;
+  if (generation === getNextGeneration(storage)) return false;
+  return sessions.some(hasSessionResults);
+}
+
+export type GenerationOptions = {
+  /** Stored generations, most recent first. */
+  existing: number[];
+  /** Generations that saving would create, ascending. */
+  created: number[];
+};
+
+export function getGenerationOptions(storage: ChallengeStorage, extraGenerations: number[] = []): GenerationOptions {
+  const existing = [
+    ...new Set(
+      Object.values(storage.sessions)
+        .map((session) => session.generation)
+        .filter((generation): generation is number => typeof generation === "number"),
+    ),
+  ].sort((a, b) => b - a);
+  const created = [...new Set([...extraGenerations, getNextGeneration(storage)])]
+    .filter((generation) => generation > 0 && !existing.includes(generation))
+    .sort((a, b) => a - b);
+  return { existing, created };
+}
+
 export function normalizeParticipant(participant: Participant): Participant {
   return {
     ...participant,

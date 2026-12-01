@@ -26,6 +26,17 @@ function normalizeLine(value: string): string {
   return value.replace(/\u00a0|\u2007|\u202f/g, " ").replace(/\s+/g, " ").trim();
 }
 
+const NUMBERED_LINE_PATTERN = /^\s*\d+\s*[\.)]/;
+
+/**
+ * Generation and day are read only from the header (lines before the first
+ * participant), so participant content such as "물 2기 마시기" or "D+3 완료"
+ * is never mistaken for the challenge's generation or day.
+ *
+ * A line without a colon right after a participant who already wrote something
+ * is treated as the rest of that participant's content. After a participant
+ * with empty content it stays unparsed, so a stray line never turns an X into O.
+ */
 export function parseChallengeText(input: string): ParsedChallenge {
   const normalizedInput = input.replace(/\r\n?/g, "\n");
   const lines = normalizedInput
@@ -33,21 +44,25 @@ export function parseChallengeText(input: string): ParsedChallenge {
     .map(normalizeLine)
     .filter(Boolean);
 
-  const titleText = lines.join(" ");
-  const generationMatch = titleText.match(GENERATION_PATTERN);
-  const dayMatch = titleText.match(DAY_PATTERN);
+  const headerLines: string[] = [];
   const participants: ParsedParticipant[] = [];
   const unparsedLines: string[] = [];
   const duplicatedNames: string[] = [];
   const seenNames = new Set<string>();
 
   for (const line of lines) {
-    if (/^\[.*\]$/.test(line) || DAY_PATTERN.test(line)) {
+    const inHeader = participants.length === 0;
+    if (inHeader && (/^\[.*\]$/.test(line) || DAY_PATTERN.test(line))) {
+      headerLines.push(line);
       continue;
     }
 
     const match = line.match(PARTICIPANT_PATTERN);
     if (!match) {
+      const previous = participants.at(-1);
+      if (previous?.result === "O" && !NUMBERED_LINE_PATTERN.test(line)) {
+        continue;
+      }
       unparsedLines.push(line);
       continue;
     }
@@ -70,6 +85,10 @@ export function parseChallengeText(input: string): ParsedChallenge {
       result: rawContent.trim().length > 0 ? "O" : "X",
     });
   }
+
+  const headerText = headerLines.join(" ");
+  const generationMatch = headerText.match(GENERATION_PATTERN);
+  const dayMatch = headerText.match(DAY_PATTERN);
 
   return {
     generation: generationMatch ? Number(generationMatch[1]) : null,

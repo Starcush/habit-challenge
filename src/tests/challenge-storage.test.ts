@@ -3,12 +3,16 @@ import {
   applyDayResults,
   createInitialStorage,
   createSession,
+  getDefaultTargetGeneration,
+  getGenerationOptions,
   getGenerationSessionId,
   getNextGeneration,
+  isSkippedGeneration,
   hasSessionResults,
   resolveImportGeneration,
   parseStoredStorage,
   readStorage,
+  removeEmptySessions,
   serializeStorage,
   writeStorage,
 } from "@/lib/challenge-storage";
@@ -59,6 +63,51 @@ describe("challenge storage", () => {
     storage.sessions["generation-30"] = createSession({ generation: 30, id: "generation-30" });
     expect(getNextGeneration(storage)).toBe(31);
     expect(resolveImportGeneration(storage, null)).toBe(1);
+  });
+
+  it("picks the default generation for an import", () => {
+    const storage = createInitialStorage();
+    const first = storage.sessions[storage.currentSessionId];
+    const entry = [{ order: 1, name: "참여자", result: "O" as const }];
+
+    expect(getDefaultTargetGeneration(storage, { generation: null, day: 1 })).toBe(1);
+    expect(getDefaultTargetGeneration(storage, { generation: 28, day: 1 })).toBe(28);
+
+    storage.sessions[first.id] = applyDayResults(first, 1, entry, "partial");
+    expect(getDefaultTargetGeneration(storage, { generation: null, day: 1 })).toBe(1);
+
+    storage.sessions[first.id] = applyDayResults(storage.sessions[first.id], 2, entry, "partial");
+    expect(getDefaultTargetGeneration(storage, { generation: null, day: 1 })).toBe(2);
+    expect(getDefaultTargetGeneration(storage, { generation: null, day: 3 })).toBe(1);
+  });
+
+  it("removes empty generations except the one being saved", () => {
+    const storage = createInitialStorage();
+    const entry = [{ order: 1, name: "참여자", result: "O" as const }];
+    storage.sessions["generation-28"] = applyDayResults(createSession({ generation: 28, id: "generation-28" }), 1, entry, "partial");
+    storage.sessions["generation-29"] = createSession({ generation: 29, id: "generation-29" });
+
+    expect(Object.keys(removeEmptySessions(storage.sessions, "generation-29")).sort()).toEqual(["generation-28", "generation-29"]);
+  });
+
+  it("flags a header generation that skips numbers once records exist", () => {
+    const storage = createInitialStorage();
+    expect(isSkippedGeneration(storage, 29)).toBe(false);
+
+    const first = storage.sessions[storage.currentSessionId];
+    storage.sessions[first.id] = applyDayResults(first, 1, [{ order: 1, name: "참여자", result: "O" }], "partial");
+    expect(isSkippedGeneration(storage, 1)).toBe(false);
+    expect(isSkippedGeneration(storage, 2)).toBe(false);
+    expect(isSkippedGeneration(storage, 5)).toBe(true);
+  });
+
+  it("lists stored generations most recent first and generations to create separately", () => {
+    const storage = createInitialStorage();
+    storage.sessions["generation-3"] = createSession({ generation: 3, id: "generation-3" });
+    storage.sessions["generation-2"] = createSession({ generation: 2, id: "generation-2" });
+
+    expect(getGenerationOptions(storage)).toEqual({ existing: [3, 2, 1], created: [4] });
+    expect(getGenerationOptions(storage, [28, 2])).toEqual({ existing: [3, 2, 1], created: [4, 28] });
   });
 
   it("saves and restores localStorage data", () => {
