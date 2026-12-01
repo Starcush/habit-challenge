@@ -42,6 +42,7 @@ export default function Home() {
     updateStorage,
     markUserChange,
     error,
+    loadFailed,
   } = useChallengeStorage();
   const [input, setInput] = useState("");
   const [parsed, setParsed] = useState<ParsedChallenge | null>(null);
@@ -189,6 +190,19 @@ export default function Home() {
       addToast("error", "엑셀 생성 실패");
     }
   };
+
+  if (loadFailed) {
+    return (
+      <main className="min-h-screen p-6">
+        <div className="mx-auto max-w-7xl rounded-lg border border-amber-200 bg-amber-50 p-8 text-amber-950" role="alert">
+          <p className="font-semibold">{error}</p>
+          <button className="primary-button mt-4" onClick={() => window.location.reload()} type="button">
+            다시 불러오기
+          </button>
+        </div>
+      </main>
+    );
+  }
 
   if (!storage || !selectedSession || !selectedSessionId) {
     return (

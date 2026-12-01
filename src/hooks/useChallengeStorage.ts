@@ -54,6 +54,7 @@ export function useChallengeStorage() {
   const [error, setError] = useState<string | null>(null);
   const [canUndoRestore, setCanUndoRestore] = useState(false);
   const [remoteEnabled, setRemoteEnabled] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const loadedRef = useRef(false);
   const suppressSaveRef = useRef(false);
 
@@ -77,13 +78,14 @@ export function useChallengeStorage() {
       } catch {
         if (cancelled) return;
 
-        const nextStorage = createInitialStorage();
-        setStorage(nextStorage);
-        setSelectedSessionId(nextStorage.currentSessionId);
+        // Never fall back to an empty storage here: the save effect would PUT it
+        // and the API would delete every stored generation document.
+        setStorage(null);
+        setSelectedSessionId(null);
         setCanUndoRestore(false);
         setStatus("error");
-        setError("DB 연결 실패. Firebase 환경변수와 Firestore 설정을 확인해주세요.");
-        loadedRef.current = true;
+        setLoadFailed(true);
+        setError("DB에서 기록을 불러오지 못했습니다. 기존 기록 보호를 위해 저장을 중단했습니다. 잠시 후 다시 시도해주세요.");
       }
     }
 
@@ -207,5 +209,6 @@ export function useChallengeStorage() {
     status,
     lastSavedAt,
     error,
+    loadFailed,
   };
 }

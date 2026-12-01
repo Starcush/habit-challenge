@@ -152,6 +152,12 @@ export async function GET() {
     return NextResponse.json({ enabled: true, data: storage }, { status: 200 });
   }
 
+  // Documents exist but failed validation. Reporting them as an empty database
+  // would make the client save a fresh generation 1 and delete them all.
+  if (Object.keys(sessions).length > 0) {
+    return NextResponse.json({ enabled: true, error: "invalid-remote-data" }, { status: 500 });
+  }
+
   return NextResponse.json({ enabled: true, data: null }, { status: 200 });
 }
 
