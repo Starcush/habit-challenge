@@ -4,6 +4,9 @@ import {
   createInitialStorage,
   createSession,
   getGenerationSessionId,
+  getNextGeneration,
+  hasSessionResults,
+  resolveImportGeneration,
   parseStoredStorage,
   readStorage,
   serializeStorage,
@@ -23,6 +26,41 @@ class MemoryStorage implements Pick<Storage, "getItem" | "setItem"> {
 }
 
 describe("challenge storage", () => {
+  it("starts an empty database at generation 1", () => {
+    const storage = createInitialStorage();
+    expect(storage.currentSessionId).toBe("generation-1");
+    expect(storage.sessions[storage.currentSessionId].generation).toBe(1);
+    expect(hasSessionResults(storage.sessions[storage.currentSessionId])).toBe(false);
+  });
+
+  it("routes text without a generation to the active cycle and honors explicit generations", () => {
+    const storage = createInitialStorage();
+    expect(resolveImportGeneration(storage, null)).toBe(1);
+    expect(resolveImportGeneration(storage, 28)).toBe(28);
+  });
+
+  it("starts the next cycle without overwriting previous Day 1 results", () => {
+    const storage = createInitialStorage();
+    const first = storage.sessions[storage.currentSessionId];
+    storage.sessions[first.id] = applyDayResults(first, 1, [{ order: 1, name: "참여자", result: "O" }], "partial");
+    expect(hasSessionResults(storage.sessions[first.id])).toBe(true);
+    const generation = getNextGeneration(storage);
+    const second = createSession({ id: getGenerationSessionId(generation), generation });
+    storage.sessions[second.id] = applyDayResults(second, 1, [{ order: 1, name: "참여자", result: "X" }], "partial");
+    storage.currentSessionId = second.id;
+    expect(generation).toBe(2);
+    expect(resolveImportGeneration(storage, null)).toBe(2);
+    expect(storage.sessions[first.id].participants[0].results[1]).toBe("O");
+    expect(storage.sessions[second.id].participants[0].results[1]).toBe("X");
+  });
+
+  it("chooses a number above all stored generations", () => {
+    const storage = createInitialStorage();
+    storage.sessions["generation-30"] = createSession({ generation: 30, id: "generation-30" });
+    expect(getNextGeneration(storage)).toBe(31);
+    expect(resolveImportGeneration(storage, null)).toBe(1);
+  });
+
   it("saves and restores localStorage data", () => {
     const memory = new MemoryStorage();
     const storage = createInitialStorage();

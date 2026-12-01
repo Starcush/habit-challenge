@@ -4,7 +4,7 @@ const DAY_PATTERN = /D\s*\+\s*(\d{1,2})/i;
 const GENERATION_PATTERN = /(\d+)\s*기/;
 const PARTICIPANT_PATTERN = /^\s*(?:(\d+)\s*[\.)]?\s*)?(.+?)\s*[:：]\s*(.*?)\s*$/u;
 
-export const SAMPLE_INPUT = `[습관챌린지 28기 D+6]
+export const SAMPLE_INPUT = `[습관챌린지 D+1]
 1. 백수정 : 🌳
 2. 김윤정 :
 3. 유훈열 : 푸쉬업 30회

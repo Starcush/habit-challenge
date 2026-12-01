@@ -14,8 +14,11 @@ import {
   applyDayResults,
   createSession,
   getGenerationSessionId,
+  getNextGeneration,
   getOverwriteDiff,
   hasExistingResultsForDay,
+  hasSessionResults,
+  resolveImportGeneration,
 } from "@/lib/challenge-storage";
 import type {
   AttendanceResult,
@@ -43,6 +46,7 @@ export default function Home() {
   const [input, setInput] = useState("");
   const [parsed, setParsed] = useState<ParsedChallenge | null>(null);
   const [pendingOverwrite, setPendingOverwrite] = useState<PendingOverwrite | null>(null);
+  const [startNextGeneration, setStartNextGeneration] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const addToast = (type: ToastMessage["type"], message: string) => {
@@ -69,23 +73,34 @@ export default function Home() {
   const analyze = () => {
     const result = parseChallengeText(input);
     setParsed(result);
+    setPendingOverwrite(null);
+    setStartNextGeneration(false);
     if (result.generation) {
       const sessionId = getGenerationSessionId(result.generation);
       if (storage?.sessions[sessionId]) {
         setSelectedSessionId(sessionId);
       }
     }
-    if (!result.generation) addToast("error", "기수를 찾지 못했습니다.");
     if (result.day === null) addToast("error", "Day를 찾지 못했습니다.");
     if (result.day !== null && !isValidDay(result.day)) addToast("error", "Day가 1~30 범위를 벗어났습니다.");
     if (result.unparsedLines.length > 0) addToast("error", "일부 줄을 파싱하지 못했습니다.");
     if (result.duplicatedNames.length > 0) addToast("error", "동일한 이름이 두 번 입력되었습니다.");
   };
 
+  const currentSession = storage?.sessions[storage.currentSessionId];
+  const canStartNextGeneration = Boolean(
+    parsed && parsed.generation === null && parsed.day === 1 && currentSession && hasSessionResults(currentSession),
+  );
+  const targetGeneration = storage && parsed
+    ? canStartNextGeneration && startNextGeneration
+      ? getNextGeneration(storage)
+      : resolveImportGeneration(storage, parsed.generation)
+    : null;
+
   const commitParsedResults = (mode: "partial" | "overwrite") => {
-    if (!parsed || !storage || !isValidDay(parsed.day) || !parsed.generation) return;
+    if (!parsed || !storage || !isValidDay(parsed.day) || !targetGeneration) return;
     const day = parsed.day;
-    const generation = parsed.generation;
+    const generation = targetGeneration;
     const participants = parsed.participants;
     const targetSessionId = getGenerationSessionId(generation);
     markUserChange();
@@ -114,16 +129,18 @@ export default function Home() {
       };
     });
     setSelectedSessionId(targetSessionId);
+    setParsed(null);
+    setStartNextGeneration(false);
     setPendingOverwrite(null);
     addToast("success", `${generation}기 Day ${day} 기록을 저장했습니다.`);
   };
 
   const saveParsed = () => {
-    if (!parsed || !storage || !isValidDay(parsed.day) || !parsed.generation || parsed.participants.length === 0) {
+    if (!parsed || !storage || !isValidDay(parsed.day) || !targetGeneration || parsed.participants.length === 0) {
       addToast("error", "저장할 수 있는 분석 결과가 아닙니다.");
       return;
     }
-    const targetSession = storage.sessions[getGenerationSessionId(parsed.generation)];
+    const targetSession = storage.sessions[getGenerationSessionId(targetGeneration)];
     if (targetSession && hasExistingResultsForDay(targetSession, parsed.day)) {
       setPendingOverwrite({
         day: parsed.day,
@@ -187,7 +204,7 @@ export default function Home() {
       <div className="mx-auto flex max-w-7xl flex-col gap-5">
         <header className="rounded-lg border border-zinc-200 bg-white p-6">
           <h1 className="text-3xl font-bold text-zinc-950">습관 챌린지 출석 관리</h1>
-          <p className="mt-2 text-zinc-600">매일 전달받은 참여 현황을 붙여넣어 Day 1~30 기록을 관리하세요.</p>
+          <p className="mt-2 text-zinc-600">기수 표시 없이 D+1~D+30 참여 현황을 붙여넣으세요. 새 회차는 1기부터 순서대로 관리합니다.</p>
         </header>
 
         {error && (
@@ -199,6 +216,11 @@ export default function Home() {
         <ChallengeInput value={input} onChange={setInput} onAnalyze={analyze} />
         <ParsePreview
           parsed={parsed}
+          targetGeneration={targetGeneration}
+          nextGeneration={storage ? getNextGeneration(storage) : 1}
+          canStartNextGeneration={canStartNextGeneration}
+          startNextGeneration={startNextGeneration}
+          onStartNextGenerationChange={setStartNextGeneration}
           onResultChange={(index, result: PreviewAttendanceResult) => {
             setParsed((current) =>
               current

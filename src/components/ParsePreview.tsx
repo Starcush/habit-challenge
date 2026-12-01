@@ -6,10 +6,20 @@ import { isValidDay } from "@/lib/challenge-parser";
 
 export function ParsePreview({
   parsed,
+  targetGeneration,
+  nextGeneration,
+  canStartNextGeneration,
+  startNextGeneration,
+  onStartNextGenerationChange,
   onResultChange,
   onSave,
 }: {
   parsed: ParsedChallenge | null;
+  targetGeneration: number | null;
+  nextGeneration: number;
+  canStartNextGeneration: boolean;
+  startNextGeneration: boolean;
+  onStartNextGenerationChange: (value: boolean) => void;
   onResultChange: (index: number, result: PreviewAttendanceResult) => void;
   onSave: () => void;
 }) {
@@ -17,7 +27,7 @@ export function ParsePreview({
 
   const successCount = parsed.participants.filter((participant) => participant.result === "O").length;
   const failCount = parsed.participants.filter((participant) => participant.result === "X").length;
-  const canSave = Boolean(parsed.generation && isValidDay(parsed.day) && parsed.participants.length > 0);
+  const canSave = Boolean(targetGeneration && isValidDay(parsed.day) && parsed.participants.length > 0);
 
   return (
     <section className="rounded-lg border border-zinc-200 bg-white p-5">
@@ -28,13 +38,28 @@ export function ParsePreview({
         </div>
         <button className="primary-button disabled:cursor-not-allowed disabled:opacity-50" disabled={!canSave} onClick={onSave} type="button">
           <Save size={16} aria-hidden />
-          Day {parsed.day ?? "-"} 기록 저장
+          {targetGeneration}기 Day {parsed.day ?? "-"} 기록 저장
         </button>
       </div>
 
+      {canStartNextGeneration && (
+        <fieldset className="mt-4 rounded-lg border border-teal-200 bg-teal-50 p-4 text-sm text-teal-950">
+          <legend className="px-1 font-bold">D+1 기록을 어디에 저장할까요?</legend>
+          <p className="mb-3">새 회차라면 다음 기수를 선택하세요. 기존 회차의 Day 1도 수정할 수 있습니다.</p>
+          <label className="mr-5 inline-flex items-center gap-2">
+            <input type="radio" name="import-generation" checked={!startNextGeneration} onChange={() => onStartNextGenerationChange(false)} />
+            현재 기수에 저장
+          </label>
+          <label className="inline-flex items-center gap-2">
+            <input type="radio" name="import-generation" checked={startNextGeneration} onChange={() => onStartNextGenerationChange(true)} />
+            {nextGeneration}기 새로 시작
+          </label>
+        </fieldset>
+      )}
+
       <div className="mt-4 grid grid-cols-6 gap-2">
         {[
-          ["감지한 기수", parsed.generation ? `${parsed.generation}기` : "찾지 못함"],
+          ["저장할 기수", targetGeneration ? `${targetGeneration}기` : "-"],
           ["감지한 Day", parsed.day ? `Day ${parsed.day}` : "찾지 못함"],
           ["참여자 수", `${parsed.participants.length}명`],
           ["O 인원 수", `${successCount}명`],
@@ -47,9 +72,8 @@ export function ParsePreview({
         ))}
       </div>
 
-      {(parsed.unparsedLines.length > 0 || parsed.duplicatedNames.length > 0 || !parsed.generation || !isValidDay(parsed.day)) && (
+      {(parsed.unparsedLines.length > 0 || parsed.duplicatedNames.length > 0 || !isValidDay(parsed.day)) && (
         <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
-          {!parsed.generation && <p>기수를 찾지 못했습니다.</p>}
           {parsed.day === null && <p>Day를 찾지 못했습니다.</p>}
           {parsed.day !== null && !isValidDay(parsed.day) && <p>Day가 1~30 범위를 벗어났습니다.</p>}
           {parsed.unparsedLines.length > 0 && <p>파싱하지 못한 줄: {parsed.unparsedLines.join(", ")}</p>}

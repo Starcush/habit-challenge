@@ -2,6 +2,14 @@ import { describe, expect, it } from "vitest";
 import { isValidDay, parseChallengeText } from "@/lib/challenge-parser";
 
 describe("parseChallengeText", () => {
+  it("parses D+1 without a generation for a new gathering", () => {
+    const parsed = parseChallengeText("[새 모임 D+1]\n1. 참여자 : 완료");
+    expect(parsed.generation).toBeNull();
+    expect(parsed.day).toBe(1);
+    expect(parsed.participants).toEqual([{ order: 1, name: "참여자", result: "O" }]);
+    expect(parsed.unparsedLines).toEqual([]);
+  });
+
   it("extracts generation, day, names, and O/X results from Kakao text", () => {
     const parsed = parseChallengeText(`[습관챌린지 28기 D + 6]
 1. 백수정 : 🌳

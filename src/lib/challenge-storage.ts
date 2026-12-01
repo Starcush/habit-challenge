@@ -58,7 +58,7 @@ export function createSession(
 }
 
 export function createInitialStorage(): ChallengeStorage {
-  const session = createSession();
+  const session = createSession({ id: getGenerationSessionId(1), generation: 1, title: "습관챌린지 1기" });
   return {
     version: 1,
     currentSessionId: session.id,
@@ -66,6 +66,18 @@ export function createInitialStorage(): ChallengeStorage {
       [session.id]: session,
     },
   };
+}
+
+export function getNextGeneration(storage: ChallengeStorage): number {
+  return Math.max(0, ...Object.values(storage.sessions).map((session) => session.generation ?? 0)) + 1;
+}
+
+export function resolveImportGeneration(storage: ChallengeStorage, parsedGeneration: number | null): number {
+  return parsedGeneration ?? storage.sessions[storage.currentSessionId]?.generation ?? getNextGeneration(storage);
+}
+
+export function hasSessionResults(session: ChallengeSession): boolean {
+  return session.participants.some((participant) => Object.values(participant.results).some((result) => result !== null));
 }
 
 export function normalizeParticipant(participant: Participant): Participant {
