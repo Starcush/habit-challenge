@@ -222,8 +222,7 @@ export default function Home() {
       <Toast messages={toasts} onClose={(id) => setToasts((current) => current.filter((toast) => toast.id !== id))} />
       <div className="mx-auto flex max-w-7xl flex-col gap-5">
         <header className="rounded-lg border border-zinc-200 bg-white p-6">
-          <h1 className="text-3xl font-bold text-zinc-950">습관 챌린지 출석 관리</h1>
-          <p className="mt-2 text-zinc-600">기수 표시 없이 D+1~D+30 참여 현황을 붙여넣으세요. 새 회차는 1기부터 순서대로 관리합니다.</p>
+          <h1 className="text-3xl font-bold text-zinc-950">모두 모두 레벨업 챌린지</h1>
         </header>
 
         {error && (

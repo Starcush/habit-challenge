@@ -17,7 +17,7 @@ export function ChallengeInput({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-base font-bold text-zinc-950">텍스트 입력</h2>
-          <p className="mt-1 text-sm text-zinc-500">기수 표시 없이 카카오톡 참여 현황을 그대로 붙여넣으세요. 저장할 기수는 분석 결과에서 고를 수 있어요.</p>
+          <p className="mt-1 text-sm text-zinc-500">저장할 기수는 분석 결과에서 고를 수 있어요.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button className="secondary-button" onClick={() => onChange(SAMPLE_INPUT)} type="button">
@@ -34,7 +34,7 @@ export function ChallengeInput({
         className="mt-4 min-h-72 w-full resize-y rounded-lg border border-zinc-300 bg-white p-4 text-sm leading-6 outline-none transition focus:border-zinc-900 focus:ring-4 focus:ring-zinc-200"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        placeholder="[습관챌린지 D+1]&#10;1. 백수정 : 🌳&#10;2. 김윤정 :"
+        placeholder="🔥모두 모두 텐코어 레벨업 1기 D+1일🔥&#10;1. 김윤정 :🔥&#10;2. 유훈열 :👍"
         aria-label="참여 현황 텍스트"
       />
       <div className="mt-3 flex justify-end">
